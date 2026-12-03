@@ -52,8 +52,11 @@ import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
                 <div class="flex items-center gap-2">
                   <span class="text-base font-extrabold text-primary">#{{ padNumber(order.order_number) }}</span>
                   <span class="px-2 py-0.5 rounded bg-primary-container text-white text-[10px] font-bold">
-                    Mesa {{ order.table?.table_number || 'Salón' }}
+                    {{ order.table?.table_number ? 'Mesa ' + order.table.table_number : 'Para llevar' }}
                   </span>
+                  @if (order.customer_name) {
+                    <span class="text-xs font-semibold text-on-surface-variant">{{ order.customer_name }}</span>
+                  }
                 </div>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800 border border-amber-300">
                   Por Cobrar

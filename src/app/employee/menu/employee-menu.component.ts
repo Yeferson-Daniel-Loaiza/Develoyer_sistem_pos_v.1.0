@@ -90,7 +90,7 @@ import { CustomizationModalComponent } from '../customization/customization-moda
                 loading="lazy"
               />
               <div class="absolute top-2 left-2 bg-secondary-container/90 backdrop-blur-xs text-on-secondary-container text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs uppercase">
-                Artesanal
+                {{ business.productBadge() }}
               </div>
             </div>
 
@@ -135,6 +135,7 @@ import { CustomizationModalComponent } from '../customization/customization-moda
         [isOpen]="isModalOpen()"
         [product]="selectedProductForModal()"
         [allToppings]="toppingService.toppings()"
+        [allowToppings]="business.hasModule('toppings')"
         (confirm)="handleModalConfirm($event)"
         (cancel)="closeModal()"
       ></app-customization-modal>

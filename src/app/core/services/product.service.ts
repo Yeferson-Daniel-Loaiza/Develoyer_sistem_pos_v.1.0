@@ -79,12 +79,20 @@ export class ProductService {
 
   async createProduct(product: Partial<Product>, toppingIds: string[] = []): Promise<Product | null> {
     try {
+      const businessId = this.business.branding().id;
+      if (!businessId) throw new Error('No se ha cargado el negocio.');
+      if (!product.name?.trim()) throw new Error('El nombre del producto es obligatorio.');
+      if (!product.category_id) throw new Error('Selecciona una categoría.');
+      if (!Number.isFinite(product.base_price) || (product.base_price ?? -1) < 0) {
+        throw new Error('El precio base debe ser un número válido mayor o igual a cero.');
+      }
+
       const { data, error } = await this.supabase
         .from('products')
         .insert([{
-          business_id: this.business.branding().id,
+          business_id: businessId,
           category_id: product.category_id,
-          name: product.name,
+          name: product.name.trim(),
           description: product.description || null,
           image_url: product.image_url || null,
           base_price: product.base_price,
@@ -126,7 +134,7 @@ export class ProductService {
       await this.loadProducts();
       return data;
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error creando producto.';
+      const msg = this.getSupabaseErrorMessage(err, 'Error creando producto.');
       this.toast.error(msg);
       return null;
     }
@@ -134,11 +142,17 @@ export class ProductService {
 
   async updateProduct(id: string, updates: Partial<Product>, toppingIds?: string[]): Promise<boolean> {
     try {
+      if (!updates.name?.trim()) throw new Error('El nombre del producto es obligatorio.');
+      if (!updates.category_id) throw new Error('Selecciona una categoría.');
+      if (!Number.isFinite(updates.base_price) || (updates.base_price ?? -1) < 0) {
+        throw new Error('El precio base debe ser un número válido mayor o igual a cero.');
+      }
+
       const { error } = await this.supabase
         .from('products')
         .update({
           category_id: updates.category_id,
-          name: updates.name,
+          name: updates.name.trim(),
           description: updates.description,
           image_url: updates.image_url,
           base_price: updates.base_price,
@@ -177,7 +191,7 @@ export class ProductService {
       await this.loadProducts();
       return true;
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error al actualizar producto.';
+      const msg = this.getSupabaseErrorMessage(err, 'Error al actualizar producto.');
       this.toast.error(msg);
       return false;
     }
@@ -196,7 +210,7 @@ export class ProductService {
       await this.loadProducts();
       return true;
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error al eliminar producto.';
+      const msg = this.getSupabaseErrorMessage(err, 'Error al eliminar producto.');
       this.toast.error(msg);
       return false;
     }
@@ -230,5 +244,18 @@ export class ProductService {
       .from('product-images')
       .getPublicUrl(path);
     return publicUrl;
+  }
+
+  private getSupabaseErrorMessage(error: unknown, fallback: string): string {
+    if (error instanceof Error) return error.message;
+    if (error && typeof error === 'object') {
+      const candidate = error as { message?: unknown; details?: unknown; hint?: unknown };
+      if (typeof candidate.message === 'string' && candidate.message.trim()) {
+        return candidate.details && typeof candidate.details === 'string'
+          ? `${candidate.message} ${candidate.details}`
+          : candidate.message;
+      }
+    }
+    return fallback;
   }
 }

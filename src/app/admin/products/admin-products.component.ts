@@ -7,6 +7,7 @@ import { ToppingService } from '../../core/services/topping.service';
 import { Product, Category, ProductSize, Topping } from '../../core/models/pos.types';
 import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
 import { ToastService } from '../../core/services/toast.service';
+import { BusinessService } from '../../core/services/business.service';
 
 @Component({
   selector: 'app-admin-products',
@@ -20,26 +21,38 @@ import { ToastService } from '../../core/services/toast.service';
         <div>
           <h1 class="text-xl font-bold text-primary">Catálogo de Productos &amp; Menú</h1>
           <p class="text-xs text-on-surface-variant mt-0.5">
-            Administración de precios, sabores artesanales, categorías y adiciones
+            Administración de precios, porciones, categorías{{ business.hasModule('flavors') ? ', opciones y fotos' : '' }}
           </p>
         </div>
 
-        <button
-          type="button"
-          (click)="openToppingModal()"
-          class="px-4 py-2 bg-white hover:bg-surface-container text-primary text-xs font-bold rounded-xl border border-outline-variant/40 shadow-xs flex items-center gap-1.5 transition-all self-start sm:self-auto"
-        >
-          <span class="material-symbols-outlined text-sm">add</span>
-          <span>AGREGAR TOPPING</span>
-        </button>
-        <button
-          type="button"
-          (click)="openCreateModal()"
-          class="px-4 py-2 bg-primary-container hover:bg-primary text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition-all self-start sm:self-auto"
-        >
-          <span class="material-symbols-outlined text-sm">add_circle</span>
-          <span>NUEVO PRODUCTO</span>
-        </button>
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            (click)="openCategoryModal()"
+            class="px-4 py-2 bg-white hover:bg-surface-container text-primary text-xs font-bold rounded-xl border border-outline-variant/40 shadow-xs flex items-center gap-1.5 transition-all"
+          >
+            <span class="material-symbols-outlined text-sm">category</span>
+            <span>AGREGAR CATEGORÍA</span>
+          </button>
+          @if (business.hasModule('toppings')) {
+          <button
+            type="button"
+            (click)="openToppingModal()"
+            class="px-4 py-2 bg-white hover:bg-surface-container text-primary text-xs font-bold rounded-xl border border-outline-variant/40 shadow-xs flex items-center gap-1.5 transition-all"
+          >
+            <span class="material-symbols-outlined text-sm">add</span>
+            <span>AGREGAR TOPPING</span>
+          </button>
+          }
+          <button
+            type="button"
+            (click)="openCreateModal()"
+            class="px-4 py-2 bg-primary-container hover:bg-primary text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition-all"
+          >
+            <span class="material-symbols-outlined text-sm">add_circle</span>
+            <span>NUEVO PRODUCTO</span>
+          </button>
+        </div>
       </div>
 
       <!-- Filters & Category tabs -->
@@ -56,16 +69,26 @@ import { ToastService } from '../../core/services/toast.service';
             Todos ({{ productService.products().length }})
           </button>
           @for (cat of categoryService.categories(); track cat.id) {
-            <button
-              type="button"
-              (click)="selectedCategoryFilter.set(cat.id)"
-              class="px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-all"
-              [ngClass]="selectedCategoryFilter() === cat.id
-                ? 'bg-primary-container text-white font-bold shadow-xs'
-                : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high'"
-            >
-              {{ cat.name }}
-            </button>
+            <div class="flex shrink-0 items-center rounded-xl"
+              [ngClass]="selectedCategoryFilter() === cat.id ? 'bg-primary-container text-white shadow-xs' : 'bg-surface-container text-on-surface-variant'">
+              <button
+                type="button"
+                (click)="selectedCategoryFilter.set(cat.id)"
+                class="px-3 py-1.5 rounded-l-xl text-xs font-semibold transition-all"
+                [class.font-bold]="selectedCategoryFilter() === cat.id"
+              >
+                {{ cat.name }}
+              </button>
+              <button
+                type="button"
+                (click)="editCategory(cat)"
+                [attr.aria-label]="'Editar categoría ' + cat.name"
+                [title]="'Editar categoría ' + cat.name"
+                class="px-2 py-1.5 rounded-r-xl hover:bg-black/10"
+              >
+                <span class="material-symbols-outlined text-sm">edit</span>
+              </button>
+            </div>
           }
         </div>
 
@@ -145,7 +168,7 @@ import { ToastService } from '../../core/services/toast.service';
                 <input
                   type="text"
                   [(ngModel)]="formName"
-                  placeholder="Ej. Yogur Helado 8 oz"
+                  [placeholder]="business.productNamePlaceholder()"
                   class="w-full p-2.5 rounded-xl border border-outline-variant outline-none focus:border-primary-container"
                 />
               </div>
@@ -186,20 +209,20 @@ import { ToastService } from '../../core/services/toast.service';
                 <textarea
                   [(ngModel)]="formDescription"
                   rows="2"
-                  placeholder="Descripción de la receta o ingredientes..."
+                  [placeholder]="business.productDescriptionPlaceholder()"
                   class="w-full p-2.5 rounded-xl border border-outline-variant outline-none focus:border-primary-container resize-none"
                 ></textarea>
               </div>
 
               <div>
-                <label class="block font-bold text-on-surface mb-1">Sabores disponibles:</label>
+                <label class="block font-bold text-on-surface mb-1">{{ business.flavorLabel() }}:</label>
                 <input
                   type="text"
                   [(ngModel)]="formFlavors"
-                  placeholder="Fresa, Vainilla, Chocolate"
+                  [placeholder]="business.flavorPlaceholder()"
                   class="w-full p-2.5 rounded-xl border border-outline-variant outline-none focus:border-primary-container"
                 />
-                <p class="mt-1 text-[10px] text-outline">Separa cada sabor con una coma. Déjalo vacío si el producto no tiene sabores.</p>
+                <p class="mt-1 text-[10px] text-outline">Separa cada opción con una coma. Déjalo vacío si no aplica.</p>
               </div>
 
               <label class="flex items-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-container-low p-3 font-bold">
@@ -236,7 +259,7 @@ import { ToastService } from '../../core/services/toast.service';
                           type="text"
                           [(ngModel)]="size.name"
                           [name]="'sizeName' + index"
-                          placeholder="Ej. 12 oz"
+                          [placeholder]="business.sizePlaceholder()"
                           class="mt-1 w-full p-2 rounded-lg border border-outline-variant outline-none focus:border-primary-container"
                         />
                       </label>
@@ -264,7 +287,6 @@ import { ToastService } from '../../core/services/toast.service';
                   }
                 </div>
               }
-
               <div>
                 <label class="block font-bold text-on-surface mb-1">Imagen del producto:</label>
                 <input
@@ -303,19 +325,20 @@ import { ToastService } from '../../core/services/toast.service';
                 }
               </div>
 
-              <label class="flex items-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-container-low p-3 font-bold">
-                <input
-                  type="checkbox"
-                  [(ngModel)]="formHasToppings"
-                  name="hasToppings"
-                  (ngModelChange)="onHasToppingsChange($event)"
-                  class="rounded text-primary-container"
-                />
-                Este producto permite toppings
-              </label>
+              @if (business.hasModule('toppings')) {
+                <label class="flex items-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-container-low p-3 font-bold">
+                  <input
+                    type="checkbox"
+                    [(ngModel)]="formHasToppings"
+                    name="hasToppings"
+                    (ngModelChange)="onHasToppingsChange($event)"
+                    class="rounded text-primary-container"
+                  />
+                  Este producto permite toppings
+                </label>
 
-              @if (formHasToppings) {
-              <div class="grid grid-cols-2 gap-3">
+                @if (formHasToppings) {
+                <div class="grid grid-cols-2 gap-3">
                 <label class="block font-bold text-on-surface">
                   Toppings incluidos
                   <input
@@ -372,6 +395,7 @@ import { ToastService } from '../../core/services/toast.service';
                 }
                 <p class="mt-1 text-[10px] text-outline">Los toppings no tienen precio individual. El recargo se aplica por cada topping que exceda el límite incluido.</p>
               </div>
+              }
               }
             </div>
 
@@ -467,6 +491,65 @@ import { ToastService } from '../../core/services/toast.service';
         </div>
       }
 
+      @if (showCategoryModal()) {
+        <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <form
+            (ngSubmit)="submitCategory()"
+            class="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border border-outline-variant/40 space-y-4"
+          >
+            <div>
+              <h3 class="text-base font-bold text-primary">
+                {{ editingCategoryId() ? 'Editar categoría' : 'Crear categoría' }}
+              </h3>
+              <p class="mt-1 text-xs text-outline">
+                {{ editingCategoryId() ? 'Corrige el nombre o la descripción. Los productos vinculados conservarán esta categoría.' : 'Agrega una categoría para organizar los productos del comercio.' }}
+              </p>
+            </div>
+            <label class="block text-xs font-bold text-on-surface">
+              Nombre de la categoría
+              <input
+                type="text"
+                [(ngModel)]="categoryName"
+                name="categoryName"
+                required
+                minlength="2"
+                maxlength="80"
+                [placeholder]="business.categoryPlaceholder()"
+                class="mt-1 w-full p-2.5 rounded-xl border border-outline-variant text-sm outline-none focus:border-primary-container"
+              />
+            </label>
+            <label class="block text-xs font-bold text-on-surface">
+              Descripción (opcional)
+              <input
+                type="text"
+                [(ngModel)]="categoryDescription"
+                name="categoryDescription"
+                maxlength="200"
+                placeholder="Descripción de la categoría"
+                class="mt-1 w-full p-2.5 rounded-xl border border-outline-variant text-sm outline-none focus:border-primary-container"
+              />
+            </label>
+            <div class="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                (click)="closeCategoryModal()"
+                [disabled]="savingCategory()"
+                class="px-4 py-2 rounded-xl border border-outline-variant text-xs font-bold text-outline disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                [disabled]="savingCategory()"
+                class="px-4 py-2 rounded-xl bg-primary-container hover:bg-primary text-white text-xs font-bold disabled:opacity-50"
+              >
+                {{ savingCategory() ? 'Guardando...' : editingCategoryId() ? 'Guardar cambios' : 'Crear categoría' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      }
+
     </div>
   `,
 })
@@ -474,6 +557,7 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
   readonly productService = inject(ProductService);
   readonly categoryService = inject(CategoryService);
   readonly toppingService = inject(ToppingService);
+  readonly business = inject(BusinessService);
   private readonly toast = inject(ToastService);
 
   readonly selectedCategoryFilter = signal<string>('all');
@@ -482,7 +566,10 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
   readonly showModal = signal(false);
   readonly editingProductId = signal<string | null>(null);
   readonly showToppingModal = signal(false);
+  readonly showCategoryModal = signal(false);
+  readonly editingCategoryId = signal<string | null>(null);
   readonly savingProduct = signal(false);
+  readonly savingCategory = signal(false);
 
   formName = '';
   formCategoryId = '';
@@ -500,6 +587,8 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
   selectedToppingIds: string[] = [];
   toppingName = '';
   toppingDescription = '';
+  categoryName = '';
+  categoryDescription = '';
 
   async ngOnInit(): Promise<void> {
     await Promise.all([
@@ -541,7 +630,7 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
     this.formFlavors = '';
     this.formHasSizes = false;
     this.formSizes = [];
-    this.formHasToppings = false;
+    this.formHasToppings = this.business.hasModule('toppings');
     this.formMaxFreeToppings = 0;
     this.formExtraToppingPrice = 0;
     this.selectedToppingIds = [];
@@ -559,7 +648,7 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
     this.formFlavors = (p.flavors || []).join(', ');
     this.formHasSizes = p.has_sizes;
     this.formSizes = p.has_sizes ? p.sizes.map((size) => ({ ...size })) : [];
-    this.formHasToppings = p.has_toppings;
+    this.formHasToppings = this.business.hasModule('toppings') && p.has_toppings;
     this.formMaxFreeToppings = p.max_free_toppings;
     this.formExtraToppingPrice = p.extra_topping_price;
     this.selectedToppingIds = p.has_toppings ? (p.toppings || []).map((t) => t.id) : [];
@@ -586,9 +675,10 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
 
   onHasSizesChange(enabled: boolean): void {
     if (enabled && this.formSizes.length === 0) {
+      const [smallName, largeName] = this.business.defaultSizeNames();
       this.formSizes = [
-        { name: 'Pequeño', price: this.formPrice },
-        { name: 'Grande', price: this.formPrice },
+        { name: smallName, price: this.formPrice },
+        { name: largeName, price: this.formPrice },
       ];
     } else if (!enabled) {
       this.formSizes = [];
@@ -645,7 +735,23 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
   }
 
   async submitProduct(): Promise<void> {
-    if (this.savingProduct() || !this.formName.trim() || !this.formCategoryId) return;
+    if (this.savingProduct()) return;
+    if (!this.formName.trim()) {
+      this.toast.warning('Ingresa el nombre del producto.');
+      return;
+    }
+    if (this.categoryService.categories().length === 0) {
+      this.toast.warning('Primero crea al menos una categoría antes de crear productos.');
+      return;
+    }
+    if (!this.formCategoryId) {
+      this.toast.warning('Selecciona una categoría para el producto.');
+      return;
+    }
+    if (!this.formHasSizes && (!Number.isFinite(this.formPrice) || this.formPrice < 0)) {
+      this.toast.warning('Ingresa un precio base válido.');
+      return;
+    }
     if (this.formHasSizes) {
       const names = this.formSizes.map((size) => size.name.trim().toLowerCase());
       if (
@@ -675,7 +781,9 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
     }
 
     const flavors = [...new Set(this.formFlavors.split(',').map((flavor) => flavor.trim()).filter(Boolean))];
-    const hasToppings = this.formHasToppings && this.selectedToppingIds.length > 0;
+    const hasToppings = this.business.hasModule('toppings') &&
+      this.formHasToppings &&
+      this.selectedToppingIds.length > 0;
     const sizes = this.formHasSizes
       ? this.formSizes.map((size) => ({ name: size.name.trim(), price: Number(size.price) }))
       : [];
@@ -752,6 +860,59 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
     if (topping) {
       this.toppingName = '';
       this.toppingDescription = '';
+    }
+  }
+
+  openCategoryModal(): void {
+    this.editingCategoryId.set(null);
+    this.categoryName = '';
+    this.categoryDescription = '';
+    this.showCategoryModal.set(true);
+  }
+
+  editCategory(category: Category): void {
+    this.editingCategoryId.set(category.id);
+    this.categoryName = category.name;
+    this.categoryDescription = category.description ?? '';
+    this.showCategoryModal.set(true);
+  }
+
+  closeCategoryModal(): void {
+    this.showCategoryModal.set(false);
+    this.editingCategoryId.set(null);
+    this.categoryName = '';
+    this.categoryDescription = '';
+  }
+
+  async submitCategory(): Promise<void> {
+    const name = this.categoryName.trim();
+    if (name.length < 2 || name.length > 80) {
+      this.toast.warning('El nombre de la categoría debe tener entre 2 y 80 caracteres.');
+      return;
+    }
+    if (this.savingCategory()) return;
+
+    this.savingCategory.set(true);
+    try {
+      const editingId = this.editingCategoryId();
+      if (editingId) {
+        const updated = await this.categoryService.updateCategory(editingId, {
+          name,
+          description: this.categoryDescription.trim(),
+        });
+        if (updated) this.closeCategoryModal();
+      } else {
+        const category = await this.categoryService.createCategory({
+          name,
+          description: this.categoryDescription.trim(),
+        });
+        if (category) {
+          this.formCategoryId = category.id;
+          this.closeCategoryModal();
+        }
+      }
+    } finally {
+      this.savingCategory.set(false);
     }
   }
 

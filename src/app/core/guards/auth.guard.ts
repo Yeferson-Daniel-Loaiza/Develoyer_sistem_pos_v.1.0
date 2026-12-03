@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
 import { BusinessService } from '../services/business.service';
+import { KitchenService } from '../services/kitchen.service';
 
 export const authGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
@@ -56,4 +57,18 @@ export const employeeGuard: CanActivateFn = async () => {
   }
 
   return router.parseUrl(business.loginPath());
+};
+
+export const kitchenGuard: CanActivateFn = async () => {
+  const kitchen = inject(KitchenService);
+  const router = inject(Router);
+  const business = inject(BusinessService);
+
+  try {
+    if (await kitchen.hasValidSession()) return true;
+  } catch (error) {
+    console.error('No se pudo validar el acceso de cocina:', error);
+  }
+
+  return router.parseUrl(business.kitchenLoginPath());
 };

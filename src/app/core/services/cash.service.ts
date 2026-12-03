@@ -3,6 +3,7 @@ import { SupabaseClientService } from './supabase-client.service';
 import { ToastService } from './toast.service';
 import { CashRegister, CashMovement } from '../models/pos.types';
 import { BusinessService } from './business.service';
+import { AuthService } from '../auth/auth.service';
 
 @Injectable({
   providedIn: 'root',
@@ -11,6 +12,7 @@ export class CashService {
   private readonly supabase = inject(SupabaseClientService).instance;
   private readonly toast = inject(ToastService);
   private readonly business = inject(BusinessService);
+  private readonly auth = inject(AuthService);
 
   readonly currentRegister = signal<CashRegister | null>(null);
   readonly movements = signal<CashMovement[]>([]);
@@ -94,6 +96,7 @@ export class CashService {
 
       if (error) throw error;
 
+      this.auth.cashRegisterOpen.set(true);
       this.toast.success(`Caja abierta con base de $${amount.toLocaleString('es-CO')}.`);
       await this.loadCurrentRegister();
       return true;
@@ -119,6 +122,7 @@ export class CashService {
 
       if (error) throw error;
 
+      this.auth.clearEmployeeSession();
       this.currentRegister.set(null);
       this.movements.set([]);
       this.toast.success('Jornada finalizada y caja cerrada exitosamente.');

@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -7,6 +7,10 @@ import { OrderService } from '../core/services/order.service';
 import { AuthService } from '../core/auth/auth.service';
 import { CurrencyCopPipe } from '../shared/pipes/currency-cop.pipe';
 import { BusinessService } from '../core/services/business.service';
+import { RealtimeService } from '../core/services/realtime.service';
+import { NotificationSoundService } from '../core/services/notification-sound.service';
+import { Order } from '../core/models/pos.types';
+import { ToastService } from '../core/services/toast.service';
 
 @Component({
   selector: 'app-employee-layout',
@@ -33,8 +37,9 @@ import { BusinessService } from '../core/services/business.service';
           </div>
 
           <!-- Table badge or change table button -->
-          <div class="flex items-center gap-1.5">
-            @if (cartService.selectedTable(); as table) {
+          @if (business.hasModule('tables')) {
+            <div class="flex items-center gap-1.5">
+              @if (cartService.selectedTable(); as table) {
               <button
                 type="button"
                 [routerLink]="business.employeePath('tables')"
@@ -43,16 +48,17 @@ import { BusinessService } from '../core/services/business.service';
                 <span class="material-symbols-outlined text-sm">table_restaurant</span>
                 <span>Mesa {{ table.table_number }}</span>
               </button>
-            } @else {
+              } @else {
               <button
                 type="button"
                 [routerLink]="business.employeePath('tables')"
                 class="flex items-center gap-1 bg-amber-500/20 text-amber-200 px-2.5 py-1 rounded-full text-xs font-bold border border-amber-500/30"
               >
-                <span>Sin Mesa</span>
+                <span>Para llevar</span>
               </button>
-            }
-          </div>
+              }
+            </div>
+          }
         </header>
 
         <!-- Main Scrollable Content Area -->
@@ -98,7 +104,7 @@ import { BusinessService } from '../core/services/business.service';
                 <div class="flex items-center gap-2">
                   <span class="material-symbols-outlined text-secondary-fixed">shopping_basket</span>
                   <h3 class="font-bold text-sm">
-                    Comanda {{ cartService.selectedTable() ? 'Mesa ' + cartService.selectedTable()?.table_number : 'Mostrador' }}
+                    Comanda {{ cartService.selectedTable() ? 'Mesa ' + cartService.selectedTable()?.table_number : 'Para llevar' }}
                   </h3>
                   <span class="bg-secondary-fixed text-primary px-2 py-0.5 rounded-full text-[10px] font-bold">
                     {{ cartService.itemCount() }} ítems
@@ -183,6 +189,38 @@ import { BusinessService } from '../core/services/business.service';
                 }
 
                 <!-- Notes for kitchen -->
+                @if (!cartService.selectedTable()) {
+                  <div class="space-y-2 rounded-xl border border-secondary-container/40 bg-secondary-fixed/30 p-3">
+                    <p class="text-xs font-bold uppercase tracking-wider text-primary">Pedido para llevar</p>
+                    <label class="block text-xs font-semibold text-on-surface">
+                      Nombre del cliente
+                      <input
+                        type="text"
+                        [(ngModel)]="takeawayCustomerName"
+                        name="takeawayCustomerName"
+                        required
+                        minlength="2"
+                        maxlength="80"
+                        autocomplete="name"
+                        placeholder="Ej. María"
+                        class="mt-1 w-full rounded-lg border border-outline-variant bg-white p-2.5 text-sm font-normal outline-none focus:border-primary"
+                      />
+                    </label>
+                    <label class="block text-xs font-semibold text-on-surface">
+                      Teléfono (opcional)
+                      <input
+                        type="tel"
+                        [(ngModel)]="takeawayCustomerPhone"
+                        name="takeawayCustomerPhone"
+                        maxlength="20"
+                        autocomplete="tel"
+                        placeholder="Ej. 300 123 4567"
+                        class="mt-1 w-full rounded-lg border border-outline-variant bg-white p-2.5 text-sm font-normal outline-none focus:border-primary"
+                      />
+                    </label>
+                  </div>
+                }
+
                 <div class="pt-2">
                   <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1">
                     Notas Generales de la Comanda:
@@ -212,14 +250,19 @@ import { BusinessService } from '../core/services/business.service';
                 </div>
 
                 <div class="pt-2 space-y-2">
+                  @if (!auth.cashRegisterOpen()) {
+                    <p class="rounded-lg border border-amber-300 bg-amber-50 p-2 text-center text-xs font-semibold text-amber-900" role="alert">
+                      La caja está cerrada. No se pueden enviar pedidos hasta que el administrador la abra.
+                    </p>
+                  }
                   <button
                     type="button"
-                    [disabled]="isSubmittingOrder()"
+                    [disabled]="isSubmittingOrder() || !auth.cashRegisterOpen()"
                     (click)="submitOrder()"
                     class="w-full py-3.5 bg-primary-container hover:bg-primary text-white font-bold text-sm rounded-xl shadow-md flex items-center justify-center gap-2 active:scale-98 transition-all disabled:opacity-50"
                   >
                     <span class="material-symbols-outlined text-lg">check_circle</span>
-                    <span>{{ isSubmittingOrder() ? 'Enviando comanda...' : 'CONFIRMAR Y ENVIAR PEDIDO' }}</span>
+                    <span>{{ isSubmittingOrder() ? 'Enviando comanda...' : auth.cashRegisterOpen() ? 'CONFIRMAR Y ENVIAR PEDIDO' : 'CAJA CERRADA' }}</span>
                   </button>
 
                   <button
@@ -237,15 +280,21 @@ import { BusinessService } from '../core/services/business.service';
         }
 
         <!-- Bottom Navigation Bar (Fija ergonómica) -->
-        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[420px] z-30 bg-surface-container-lowest border-t border-surface-container-high grid grid-cols-4 py-2 px-1 text-center shadow-lg">
-          <a
-            [routerLink]="business.employeePath('tables')"
-            routerLinkActive="text-primary font-bold"
-            class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-colors py-1"
-          >
-            <span class="material-symbols-outlined text-xl">table_restaurant</span>
-            <span class="text-[10px] mt-0.5">Mesas</span>
-          </a>
+        <nav
+          class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[420px] z-30 bg-surface-container-lowest border-t border-surface-container-high grid py-2 px-1 text-center shadow-lg"
+          [class.grid-cols-4]="business.hasModule('tables')"
+          [class.grid-cols-3]="!business.hasModule('tables')"
+        >
+          @if (business.hasModule('tables')) {
+            <a
+              [routerLink]="business.employeePath('tables')"
+              routerLinkActive="text-primary font-bold"
+              class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-colors py-1"
+            >
+              <span class="material-symbols-outlined text-xl">table_restaurant</span>
+              <span class="text-[10px] mt-0.5">Mesas</span>
+            </a>
+          }
           <a
             [routerLink]="business.employeePath('menu')"
             routerLinkActive="text-primary font-bold"
@@ -276,12 +325,19 @@ import { BusinessService } from '../core/services/business.service';
     </div>
   `,
 })
-export class EmployeeLayoutComponent {
+export class EmployeeLayoutComponent implements OnInit, OnDestroy {
   readonly cartService = inject(CartService);
   readonly orderService = inject(OrderService);
   readonly auth = inject(AuthService);
   readonly business = inject(BusinessService);
+  private readonly realtime = inject(RealtimeService);
+  private readonly notificationSound = inject(NotificationSoundService);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly orderStatuses = new Map<string, Order['status']>();
+  private cleanupRealtime: (() => void) | null = null;
+  private refreshTimer: ReturnType<typeof setInterval> | null = null;
+  private isRefreshingOrders = false;
 
   get orderNotes(): string {
     return this.cartService.orderNotes();
@@ -290,19 +346,105 @@ export class EmployeeLayoutComponent {
   set orderNotes(value: string) {
     this.cartService.orderNotes.set(value);
   }
+
+  get takeawayCustomerName(): string {
+    return this.cartService.customerName();
+  }
+
+  set takeawayCustomerName(value: string) {
+    this.cartService.customerName.set(value);
+  }
+
+  get takeawayCustomerPhone(): string {
+    return this.cartService.customerPhone();
+  }
+
+  set takeawayCustomerPhone(value: string) {
+    this.cartService.customerPhone.set(value);
+  }
+
   readonly isSubmittingOrder = signal(false);
+
+  ngOnInit(): void {
+    if (!this.business.hasModule('tables') && this.router.url.endsWith('/tables')) {
+      void this.router.navigate([this.business.employeePath('menu')]);
+    }
+    void this.initializeOrderNotifications();
+  }
+
+  ngOnDestroy(): void {
+    this.cleanupRealtime?.();
+    if (this.refreshTimer) clearInterval(this.refreshTimer);
+  }
+
+  private async initializeOrderNotifications(): Promise<void> {
+    await this.refreshEmployeeOrders(false);
+
+    this.cleanupRealtime = this.realtime.subscribe((change) => {
+      if (change.table === 'orders') void this.refreshEmployeeOrders();
+    });
+
+    this.refreshTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') void this.refreshEmployeeOrders();
+    }, 5000);
+  }
+
+  private async refreshEmployeeOrders(notifyOnReady = true): Promise<void> {
+    if (this.isRefreshingOrders) return;
+    this.isRefreshingOrders = true;
+    try {
+      const orders = await this.orderService.loadEmployeeOrders();
+      for (const order of orders) {
+        const previousStatus = this.orderStatuses.get(order.id);
+        if (notifyOnReady && order.status === 'ready' && previousStatus && previousStatus !== 'ready') {
+          this.notificationSound.playOrderReady();
+          this.toast.success(
+            `El pedido #${String(order.order_number).padStart(3, '0')} está listo para entregar.`,
+            '¡Pedido listo!'
+          );
+        }
+        this.orderStatuses.set(order.id, order.status);
+      }
+    } finally {
+      this.isRefreshingOrders = false;
+    }
+  }
 
   async submitOrder(): Promise<void> {
     if (this.cartService.cartItems().length === 0) return;
+    if (!this.auth.cashRegisterOpen()) {
+      this.toast.warning('No se pueden enviar pedidos hasta que el administrador abra la caja.');
+      return;
+    }
+    const tableId = this.cartService.selectedTable()?.id ?? null;
+    const customerName = this.cartService.customerName().trim();
+    const customerPhone = this.cartService.customerPhone().trim();
+    if (tableId === null && (customerName.length < 2 || customerName.length > 80)) {
+      this.toast.warning('Ingresa el nombre del cliente para identificar el pedido para llevar.');
+      return;
+    }
+    if (
+      tableId === null &&
+      customerPhone &&
+      (
+        customerPhone.length < 7 ||
+        customerPhone.length > 20 ||
+        !/^[+0-9][0-9 ()-]*$/.test(customerPhone)
+      )
+    ) {
+      this.toast.warning('Ingresa un teléfono válido o déjalo vacío.');
+      return;
+    }
 
     this.isSubmittingOrder.set(true);
     try {
-      const tableId = this.cartService.selectedTable()?.id || null;
-
       const res = await this.orderService.createOrder(
         tableId,
         this.orderNotes,
-        this.cartService.cartItems()
+        this.cartService.cartItems(),
+        tableId === null ? 'takeaway' : 'dine_in',
+        tableId === null ? customerName : null,
+        tableId === null ? customerPhone || null : null
       );
 
       if (res.success) {

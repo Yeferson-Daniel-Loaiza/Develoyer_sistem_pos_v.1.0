@@ -2,7 +2,6 @@ import { Component, inject, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { OrderService } from '../../core/services/order.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { RealtimeService } from '../../core/services/realtime.service';
 import { Order } from '../../core/models/pos.types';
 import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
 
@@ -34,7 +33,6 @@ import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
           <strong>Aviso Operativo:</strong> Solo la Administración registra pagos y caja. Tu rol es tomar pedidos, verificar preparación y entrega en mesa.
         </p>
       </div>
-
       @if (orderService.employeeOrdersError()) {
         <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800" role="alert">
           <p class="font-semibold">No se pudieron cargar tus pedidos.</p>
@@ -106,7 +104,7 @@ import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
               <div class="flex items-center gap-2">
                 <span class="font-bold text-sm text-primary">#{{ padNumber(order.order_number) }}</span>
                 <span class="px-2 py-0.5 rounded bg-primary-container text-white text-[10px] font-bold">
-                  Mesa {{ order.table?.table_number || 'Salón' }}
+                  {{ order.table?.table_number ? 'Mesa ' + order.table.table_number : 'Para llevar' }}
                 </span>
               </div>
               
@@ -128,6 +126,13 @@ import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
                 }
               </span>
             </div>
+
+            @if (order.customer_name) {
+              <p class="text-[11px] font-semibold text-on-surface-variant">
+                Cliente: {{ order.customer_name }}
+                @if (order.customer_phone) { · {{ order.customer_phone }} }
+              </p>
+            }
 
             <!-- Items list in ticket -->
             <div class="space-y-1.5 py-1">
@@ -210,28 +215,17 @@ import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
 })
 export class EmployeeOrdersComponent implements OnInit {
   readonly orderService = inject(OrderService);
-  private readonly realtime = inject(RealtimeService);
   readonly auth = inject(AuthService);
 
-  readonly orders = signal<Order[]>([]);
+  readonly orders = this.orderService.employeeOrders;
   readonly activeFilter = signal<'all' | 'preparing' | 'ready' | 'delivered'>('all');
-
-  private cleanupRealtime: (() => void) | null = null;
 
   async ngOnInit(): Promise<void> {
     await this.fetchOrders();
-
-    // Suscripción Realtime
-    this.cleanupRealtime = this.realtime.subscribe((change) => {
-      if (change.table === 'orders') {
-        void this.fetchOrders();
-      }
-    });
   }
 
   async fetchOrders(): Promise<void> {
-    const list = await this.orderService.loadEmployeeOrders();
-    this.orders.set(list);
+    await this.orderService.loadEmployeeOrders();
   }
 
   readonly preparingCount = computed(() =>

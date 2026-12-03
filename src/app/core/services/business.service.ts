@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { SupabaseClientService } from './supabase-client.service';
 import { ToastService } from './toast.service';
-import { BusinessBranding, BusinessBrandingUpdate } from '../models/business.types';
+import { BusinessBranding, BusinessBrandingUpdate, BusinessModule } from '../models/business.types';
 
 const PLATFORM_BRANDING: BusinessBranding = {
   id: '',
@@ -27,6 +27,109 @@ export class BusinessService {
   readonly branding = signal<BusinessBranding>(PLATFORM_BRANDING);
   readonly isLoading = signal(false);
 
+  hasModule(module: BusinessModule): boolean {
+    const category = this.normalizeCategory(this.branding().business_type);
+    if (category === 'heladeria') return true;
+    if (category === 'cafeteria' || category === 'restaurante') {
+      return module !== 'toppings';
+    }
+    return true;
+  }
+
+  productNamePlaceholder(): string {
+    switch (this.normalizeCategory(this.branding().business_type)) {
+      case 'cafeteria':
+        return 'Ej. Capuccino 12 oz';
+      case 'restaurante':
+        return 'Ej. Bandeja paisa';
+      default:
+        return 'Ej. Helado 12 oz';
+    }
+  }
+
+  productDescriptionPlaceholder(): string {
+    switch (this.normalizeCategory(this.branding().business_type)) {
+      case 'cafeteria':
+        return 'Descripción del café, leche, intensidad o ingredientes...';
+      case 'restaurante':
+        return 'Descripción del plato, acompañamientos o ingredientes...';
+      default:
+        return 'Descripción del helado, sabor o ingredientes...';
+    }
+  }
+
+  flavorLabel(): string {
+    return this.normalizeCategory(this.branding().business_type) === 'restaurante'
+      ? 'Opciones o variantes disponibles'
+      : 'Sabores disponibles';
+  }
+
+  flavorPlaceholder(): string {
+    switch (this.normalizeCategory(this.branding().business_type)) {
+      case 'cafeteria':
+        return 'Vainilla, Caramelo, Canela';
+      case 'restaurante':
+        return 'Sin cebolla, Picante, Pollo';
+      default:
+        return 'Fresa, Vainilla, Chocolate';
+    }
+  }
+
+  sizePlaceholder(): string {
+    switch (this.normalizeCategory(this.branding().business_type)) {
+      case 'cafeteria':
+        return 'Ej. Mediano';
+      case 'restaurante':
+        return 'Ej. Personal';
+      default:
+        return 'Ej. 12 oz';
+    }
+  }
+
+  defaultSizeNames(): [string, string] {
+    switch (this.normalizeCategory(this.branding().business_type)) {
+      case 'cafeteria':
+      case 'heladeria':
+        return ['Pequeño', 'Grande'];
+      default:
+        return ['Personal', 'Familiar'];
+    }
+  }
+
+  categoryPlaceholder(): string {
+    switch (this.normalizeCategory(this.branding().business_type)) {
+      case 'cafeteria':
+        return 'Ej. Bebidas calientes';
+      case 'restaurante':
+        return 'Ej. Platos principales';
+      default:
+        return 'Ej. Helados';
+    }
+  }
+
+  productBadge(): string {
+    switch (this.normalizeCategory(this.branding().business_type)) {
+      case 'cafeteria':
+        return 'Preparado';
+      case 'restaurante':
+        return 'Hecho al momento';
+      default:
+        return 'Helado';
+    }
+  }
+
+  private normalizeCategory(category: string): string {
+    return category
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+  }
+
+  categoryLabel(): string {
+    return this.normalizeCategory(this.branding().business_type);
+  }
+
   resetPlatformBranding(): void {
     this.branding.set(PLATFORM_BRANDING);
     this.applyBranding(PLATFORM_BRANDING);
@@ -40,6 +143,16 @@ export class BusinessService {
   employeePath(section = 'tables'): string {
     if (!this.branding().id) return '/platform/login';
     return `/${this.branding().slug}/employee/${section}`;
+  }
+
+  kitchenPath(): string {
+    if (!this.branding().id) return '/platform/login';
+    return `/${this.branding().slug}/kitchen`;
+  }
+
+  kitchenLoginPath(): string {
+    if (!this.branding().id) return '/platform/login';
+    return `/${this.branding().slug}/kitchen-login`;
   }
 
   loginPath(): string {

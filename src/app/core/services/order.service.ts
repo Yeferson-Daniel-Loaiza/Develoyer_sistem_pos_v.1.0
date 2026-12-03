@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { SupabaseClientService } from './supabase-client.service';
 import { ToastService } from './toast.service';
-import { Order, OrderItemTopping, CartItem } from '../models/pos.types';
+import { Order, OrderItemTopping, CartItem, OrderType } from '../models/pos.types';
 import { AuthService } from '../auth/auth.service';
 import { BusinessService } from './business.service';
 
@@ -16,6 +16,7 @@ export class OrderService {
 
   readonly activeOrders = signal<Order[]>([]);
   readonly pendingPaymentOrders = signal<Order[]>([]);
+  readonly employeeOrders = signal<Order[]>([]);
   readonly selectedOrder = signal<Order | null>(null);
   readonly isLoading = signal(false);
   readonly activeOrdersError = signal('');
@@ -95,13 +96,15 @@ export class OrderService {
       });
       if (error) throw error;
 
-      return (data || []).map((o: any) =>
+      const orders: Order[] = (data || []).map((o: any) =>
         this.mapOrder({
           ...o,
           table: o.table_info,
           employee: o.employee_info,
         })
       );
+      this.employeeOrders.set(orders);
+      return orders;
     } catch (err) {
       console.warn('Error al cargar pedidos del empleado:', err);
       this.employeeOrdersError.set(
@@ -114,7 +117,10 @@ export class OrderService {
   async createOrder(
     tableId: string | null,
     notes: string,
-    cartItems: CartItem[]
+    cartItems: CartItem[],
+    orderType: OrderType,
+    customerName: string | null,
+    customerPhone: string | null
   ): Promise<{ success: boolean; orderNumber?: number }> {
     try {
       if (cartItems.length === 0) {
@@ -138,6 +144,9 @@ export class OrderService {
         p_table_id: tableId,
         p_notes: notes || '',
         p_items: itemsPayload,
+        p_order_type: orderType,
+        p_customer_name: customerName,
+        p_customer_phone: customerPhone,
       });
 
       if (error) {
@@ -245,6 +254,9 @@ export class OrderService {
       order_number: o.order_number,
       table_id: o.table_id,
       employee_id: o.employee_id,
+      order_type: o.order_type,
+      customer_name: o.customer_name,
+      customer_phone: o.customer_phone,
       status: o.status,
       payment_status: o.payment_status,
       subtotal: Number(o.subtotal),

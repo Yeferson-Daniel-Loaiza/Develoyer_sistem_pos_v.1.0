@@ -47,11 +47,12 @@ export class ToppingService {
   async createTopping(t: Partial<Topping>): Promise<Topping | null> {
     this.isLoading.set(true);
     try {
+      if (!t.name?.trim()) throw new Error('El nombre del topping es obligatorio.');
       const { data, error } = await this.supabase
         .from('toppings')
         .insert([{
           business_id: this.business.branding().id,
-          name: t.name,
+          name: t.name.trim(),
           description: t.description || null,
           image_url: t.image_url || null,
           price: 0,
@@ -66,7 +67,7 @@ export class ToppingService {
       await this.loadToppings();
       return data;
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error creando topping';
+      const msg = this.getSupabaseErrorMessage(err, 'Error creando topping');
       this.toast.error(msg);
       return null;
     } finally {
@@ -76,9 +77,12 @@ export class ToppingService {
 
   async updateTopping(id: string, updates: Partial<Topping>): Promise<boolean> {
     try {
+      const cleanUpdates = updates.name
+        ? { ...updates, name: updates.name.trim() }
+        : updates;
       const { error } = await this.supabase
         .from('toppings')
-        .update(updates)
+        .update(cleanUpdates)
         .eq('id', id);
 
       if (error) throw error;
@@ -87,7 +91,7 @@ export class ToppingService {
       await this.loadToppings();
       return true;
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error actualizando topping';
+      const msg = this.getSupabaseErrorMessage(err, 'Error actualizando topping');
       this.toast.error(msg);
       return false;
     }
@@ -106,9 +110,22 @@ export class ToppingService {
       await this.loadToppings();
       return true;
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error al desactivar topping';
+      const msg = this.getSupabaseErrorMessage(err, 'Error al desactivar topping');
       this.toast.error(msg);
       return false;
     }
+  }
+
+  private getSupabaseErrorMessage(error: unknown, fallback: string): string {
+    if (error instanceof Error) return error.message;
+    if (error && typeof error === 'object') {
+      const candidate = error as { message?: unknown; details?: unknown };
+      if (typeof candidate.message === 'string' && candidate.message.trim()) {
+        return candidate.details && typeof candidate.details === 'string'
+          ? `${candidate.message} ${candidate.details}`
+          : candidate.message;
+      }
+    }
+    return fallback;
   }
 }

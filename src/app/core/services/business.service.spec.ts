@@ -76,6 +76,63 @@ describe('BusinessService branding contrast', () => {
     expect(document.querySelector<HTMLLinkElement>('#app-favicon')?.getAttribute('href'))
       .toBe('/favicon.ico?v=20261121');
   });
+
+  it('hides toppings for cafeterias and restaurants', () => {
+    const business = TestBed.inject(BusinessService);
+
+    business.branding.set({
+      id: 'business-1',
+      name: 'Café',
+      slug: 'cafe',
+      business_type: 'Cafetería',
+      logo_url: null,
+      primary_color: '#123456',
+      secondary_color: '#654321',
+    });
+    expect(business.hasModule('toppings')).toBe(false);
+    expect(business.hasModule('kitchen')).toBe(true);
+
+    business.branding.update((brand) => ({ ...brand, business_type: 'Restaurante' }));
+    expect(business.hasModule('toppings')).toBe(false);
+  });
+
+  it('enables every module for heladerias', () => {
+    const business = TestBed.inject(BusinessService);
+
+    business.branding.set({
+      id: 'business-1',
+      name: 'Heladería',
+      slug: 'heladeria',
+      business_type: 'Heladería',
+      logo_url: null,
+      primary_color: '#123456',
+      secondary_color: '#654321',
+    });
+
+    expect(business.hasModule('toppings')).toBe(true);
+    expect(business.hasModule('tables')).toBe(true);
+    expect(business.hasModule('kitchen')).toBe(true);
+  });
+
+  it('provides sizes and photos for cafeterias without toppings', () => {
+    const business = TestBed.inject(BusinessService);
+
+    business.branding.set({
+      id: 'business-1',
+      name: 'Cafetería',
+      slug: 'cafeteria',
+      business_type: 'Cafetería',
+      logo_url: null,
+      primary_color: '#123456',
+      secondary_color: '#654321',
+    });
+
+    expect(business.hasModule('sizes')).toBe(true);
+    expect(business.hasModule('photos')).toBe(true);
+    expect(business.hasModule('toppings')).toBe(false);
+    expect(business.productNamePlaceholder()).toContain('Capuccino');
+    expect(business.defaultSizeNames()).toEqual(['Pequeño', 'Grande']);
+  });
 });
 
 function contrastRatio(foreground: string, background: string): number {

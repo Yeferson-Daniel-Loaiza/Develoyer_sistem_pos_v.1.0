@@ -14,6 +14,8 @@ export class CartService {
   readonly selectedTable = signal<DiningTable | null>(null);
   readonly cartItems = signal<CartItem[]>([]);
   readonly orderNotes = signal<string>('');
+  readonly customerName = signal('');
+  readonly customerPhone = signal('');
   readonly isDrawerOpen = signal<boolean>(false);
 
   readonly itemCount = computed(() =>
@@ -30,6 +32,8 @@ export class CartService {
       const table = this.selectedTable();
       const items = this.cartItems();
       const notes = this.orderNotes();
+      const customerName = this.customerName();
+      const customerPhone = this.customerPhone();
 
       if (employeeId !== this.hydratedEmployeeId) {
         this.hydratedEmployeeId = employeeId;
@@ -40,6 +44,8 @@ export class CartService {
             this.selectedTable.set(null);
             this.cartItems.set([]);
             this.orderNotes.set('');
+            this.customerName.set('');
+            this.customerPhone.set('');
             this.isDrawerOpen.set(false);
           });
         }
@@ -47,13 +53,15 @@ export class CartService {
       }
 
       if (employeeId) {
-        this.saveDraft(employeeId, table, items, notes);
+        this.saveDraft(employeeId, table, items, notes, customerName, customerPhone);
       }
     });
   }
 
   setTable(table: DiningTable | null): void {
     this.selectedTable.set(table);
+    this.customerName.set('');
+    this.customerPhone.set('');
   }
 
   openDrawer(): void {
@@ -136,6 +144,8 @@ export class CartService {
   clearCart(): void {
     this.cartItems.set([]);
     this.orderNotes.set('');
+    this.customerName.set('');
+    this.customerPhone.set('');
     this.isDrawerOpen.set(false);
   }
 
@@ -165,11 +175,15 @@ export class CartService {
         Array.isArray(items) ? items.filter((item) => this.isCartItem(item)) : []
       );
       this.orderNotes.set(typeof draft['notes'] === 'string' ? draft['notes'] : '');
+      this.customerName.set(typeof draft['customerName'] === 'string' ? draft['customerName'] : '');
+      this.customerPhone.set(typeof draft['customerPhone'] === 'string' ? draft['customerPhone'] : '');
     } catch (error) {
       console.error('No se pudo restaurar el borrador del pedido:', error);
       this.selectedTable.set(null);
       this.cartItems.set([]);
       this.orderNotes.set('');
+      this.customerName.set('');
+      this.customerPhone.set('');
     }
   }
 
@@ -177,12 +191,14 @@ export class CartService {
     employeeId: string,
     table: DiningTable | null,
     items: CartItem[],
-    notes: string
+    notes: string,
+    customerName: string,
+    customerPhone: string
   ): void {
     try {
       localStorage.setItem(
         `${EMPLOYEE_DRAFT_PREFIX}${employeeId}`,
-        JSON.stringify({ table, items, notes })
+        JSON.stringify({ table, items, notes, customerName, customerPhone })
       );
     } catch (error) {
       console.error('No se pudo guardar el borrador del pedido:', error);

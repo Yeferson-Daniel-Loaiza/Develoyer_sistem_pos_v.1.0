@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { SupabaseClientService } from '../../core/services/supabase-client.service';
+import { BUSINESS_CATEGORY_OPTIONS } from '../../core/models/business.types';
 
 interface BusinessListItem {
   id: string;
@@ -49,8 +50,12 @@ interface BusinessListItem {
           </label>
           <label class="text-xs font-bold text-on-surface">
             Tipo de comercio
-            <input [(ngModel)]="businessType" name="businessType" required minlength="2" maxlength="60" placeholder="Cafetería"
-              class="mt-1 w-full rounded-lg border border-outline-variant p-2.5 text-sm font-normal outline-none focus:border-primary" />
+            <select [(ngModel)]="businessType" name="businessType" required
+              class="mt-1 w-full rounded-lg border border-outline-variant p-2.5 text-sm font-normal outline-none focus:border-primary">
+              @for (category of businessCategories; track category) {
+                <option [value]="category">{{ category }}</option>
+              }
+            </select>
           </label>
           <label class="text-xs font-bold text-on-surface">
             Enlace / identificador
@@ -109,8 +114,12 @@ interface BusinessListItem {
                       <div class="grid gap-2 sm:grid-cols-3">
                         <input [(ngModel)]="editName" [name]="'edit-name-' + business.id" required minlength="2" maxlength="100" aria-label="Nombre del negocio"
                           class="rounded-lg border border-outline-variant p-2 text-sm" />
-                        <input [(ngModel)]="editBusinessType" [name]="'edit-type-' + business.id" required minlength="2" maxlength="60" aria-label="Tipo de comercio"
-                          class="rounded-lg border border-outline-variant p-2 text-sm" />
+                        <select [(ngModel)]="editBusinessType" [name]="'edit-type-' + business.id" required aria-label="Tipo de comercio"
+                          class="rounded-lg border border-outline-variant p-2 text-sm">
+                          @for (category of businessCategories; track category) {
+                            <option [value]="category">{{ category }}</option>
+                          }
+                        </select>
                         <input [(ngModel)]="editSlug" [name]="'edit-slug-' + business.id" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="80" aria-label="Identificador URL"
                           (ngModelChange)="normalizeEditSlug()" class="rounded-lg border border-outline-variant p-2 text-sm" />
                       </div>
@@ -208,7 +217,8 @@ export class PlatformBusinessesComponent implements OnInit {
   readonly deletingBusinessId = signal('');
 
   name = '';
-  businessType = '';
+  readonly businessCategories = BUSINESS_CATEGORY_OPTIONS;
+  businessType: string = this.businessCategories[0];
   slug = '';
   ownerEmail = '';
   editName = '';
@@ -271,7 +281,7 @@ export class PlatformBusinessesComponent implements OnInit {
       const createdSlug = typeof data.slug === 'string' ? data.slug : this.slug;
       this.createdBusinessSlug.set(createdSlug);
       this.name = '';
-      this.businessType = '';
+      this.businessType = this.businessCategories[0];
       this.slug = '';
       this.ownerEmail = '';
       await this.loadBusinesses();
@@ -314,7 +324,11 @@ export class PlatformBusinessesComponent implements OnInit {
     this.deleteConfirmationBusinessId.set('');
     this.editingBusinessId.set(business.id);
     this.editName = business.name;
-    this.editBusinessType = business.business_type;
+    this.editBusinessType = this.businessCategories.includes(
+      business.business_type as (typeof this.businessCategories)[number],
+    )
+      ? business.business_type
+      : this.businessCategories[0];
     this.editSlug = business.slug;
   }
 

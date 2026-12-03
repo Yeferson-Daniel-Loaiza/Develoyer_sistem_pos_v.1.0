@@ -147,7 +147,7 @@ import { BusinessService } from '../../core/services/business.service';
               <div class="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/30 flex items-center justify-between">
                 <div class="flex items-center gap-3">
                   <div class="w-10 h-10 rounded-xl bg-primary-container text-white flex items-center justify-center font-bold text-xs">
-                    M{{ order.table?.table_number || '0' }}
+                    {{ order.table?.table_number ? 'M' + order.table.table_number : 'Llevar' }}
                   </div>
                   <div>
                     <div class="flex items-center gap-2">

@@ -3,6 +3,9 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BusinessBrandingUpdate } from '../../core/models/business.types';
 import { BusinessService } from '../../core/services/business.service';
+import { KitchenService } from '../../core/services/kitchen.service';
+import { ToastService } from '../../core/services/toast.service';
+import { BUSINESS_CATEGORY_OPTIONS } from '../../core/models/business.types';
 
 @Component({
   selector: 'app-business-settings',
@@ -38,11 +41,8 @@ import { BusinessService } from '../../core/services/business.service';
               type="text"
               name="businessType"
               [(ngModel)]="businessType"
-              required
-              minlength="2"
-              maxlength="60"
-              placeholder="Cafetería, tienda, restaurante..."
-              class="mt-1 w-full rounded-lg border border-outline-variant p-2.5 text-sm font-normal outline-none focus:border-primary"
+              readonly
+              class="mt-1 w-full rounded-lg border border-outline-variant bg-surface-container-low p-2.5 text-sm font-normal text-on-surface-variant outline-none"
             />
           </label>
         </div>
@@ -100,6 +100,58 @@ import { BusinessService } from '../../core/services/business.service';
         </div>
       </form>
 
+      <form
+        (ngSubmit)="saveKitchenPin()"
+        class="space-y-4 rounded-2xl border border-outline-variant/40 bg-white p-5 shadow-xs"
+      >
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-secondary">Acceso de cocina</p>
+          <h2 class="mt-1 text-lg font-extrabold text-on-surface">PIN compartido</h2>
+          <p class="mt-1 text-sm text-on-surface-variant">
+            El personal ingresará este PIN en la opción Cocina. Usa de 6 a 8 dígitos y cámbialo cuando sea necesario.
+          </p>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class="text-xs font-bold text-on-surface">
+            Nuevo PIN
+            <input
+              type="password"
+              [(ngModel)]="kitchenPin"
+              name="kitchenPin"
+              inputmode="numeric"
+              pattern="[0-9]{6,8}"
+              minlength="6"
+              maxlength="8"
+              required
+              class="mt-1 w-full rounded-lg border border-outline-variant p-2.5 text-sm font-normal tracking-[0.3em] outline-none focus:border-primary"
+            />
+          </label>
+          <label class="text-xs font-bold text-on-surface">
+            Confirmar PIN
+            <input
+              type="password"
+              [(ngModel)]="kitchenPinConfirmation"
+              name="kitchenPinConfirmation"
+              inputmode="numeric"
+              pattern="[0-9]{6,8}"
+              minlength="6"
+              maxlength="8"
+              required
+              class="mt-1 w-full rounded-lg border border-outline-variant p-2.5 text-sm font-normal tracking-[0.3em] outline-none focus:border-primary"
+            />
+          </label>
+        </div>
+        <div class="flex justify-end border-t border-outline-variant/30 pt-4">
+          <button
+            type="submit"
+            [disabled]="savingKitchenPin()"
+            class="rounded-xl bg-primary-container px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-primary disabled:cursor-wait disabled:opacity-50"
+          >
+            {{ savingKitchenPin() ? 'Guardando...' : 'Guardar PIN de cocina' }}
+          </button>
+        </div>
+      </form>
+
       <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
         Esta identidad solo se aplica al comercio seleccionado; cada comercio mantiene su propia configuración.
       </div>
@@ -108,22 +160,32 @@ import { BusinessService } from '../../core/services/business.service';
 })
 export class BusinessSettingsComponent implements OnInit, OnDestroy {
   readonly business = inject(BusinessService);
+  private readonly kitchen = inject(KitchenService);
+  private readonly toast = inject(ToastService);
   readonly saving = signal(false);
+  readonly savingKitchenPin = signal(false);
   readonly uploadingLogo = signal(false);
   readonly logoPreview = signal('');
 
   name = '';
+  readonly businessCategories = BUSINESS_CATEGORY_OPTIONS;
   businessType = '';
   logoUrl = '';
   private logoFile: File | null = null;
   private previewObjectUrl: string | null = null;
   primaryColor = '#5E2748';
   secondaryColor = '#F2B84B';
+  kitchenPin = '';
+  kitchenPinConfirmation = '';
 
   async ngOnInit(): Promise<void> {
     const branding = this.business.branding();
     this.name = branding.name;
-    this.businessType = branding.business_type;
+    this.businessType = this.businessCategories.includes(
+      branding.business_type as (typeof this.businessCategories)[number],
+    )
+      ? branding.business_type
+      : this.businessCategories[0];
     this.logoUrl = branding.logo_url ?? '';
     this.logoPreview.set(this.logoUrl);
     this.primaryColor = branding.primary_color;
@@ -175,6 +237,23 @@ export class BusinessSettingsComponent implements OnInit, OnDestroy {
     } finally {
       this.uploadingLogo.set(false);
       this.saving.set(false);
+    }
+  }
+
+  async saveKitchenPin(): Promise<void> {
+    if (this.kitchenPin !== this.kitchenPinConfirmation) {
+      this.toast.warning('Los PIN no coinciden.');
+      return;
+    }
+
+    this.savingKitchenPin.set(true);
+    try {
+      if (await this.kitchen.savePin(this.kitchenPin)) {
+        this.kitchenPin = '';
+        this.kitchenPinConfirmation = '';
+      }
+    } finally {
+      this.savingKitchenPin.set(false);
     }
   }
 

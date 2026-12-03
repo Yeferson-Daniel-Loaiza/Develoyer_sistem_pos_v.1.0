@@ -46,11 +46,12 @@ export class CategoryService {
 
   async createCategory(cat: Partial<Category>): Promise<Category | null> {
     try {
+      if (!cat.name?.trim()) throw new Error('El nombre de la categoría es obligatorio.');
       const { data, error } = await this.supabase
         .from('categories')
         .insert([{
           business_id: this.business.branding().id,
-          name: cat.name,
+          name: cat.name.trim(),
           description: cat.description || null,
           image_url: cat.image_url || null,
           sort_order: cat.sort_order || 0,
@@ -65,7 +66,7 @@ export class CategoryService {
       await this.loadCategories();
       return data;
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error creando categoría';
+      const msg = this.getSupabaseErrorMessage(err, 'Error creando categoría');
       this.toast.error(msg);
       return null;
     }
@@ -73,9 +74,12 @@ export class CategoryService {
 
   async updateCategory(id: string, updates: Partial<Category>): Promise<boolean> {
     try {
+      const cleanUpdates = updates.name
+        ? { ...updates, name: updates.name.trim() }
+        : updates;
       const { error } = await this.supabase
         .from('categories')
-        .update(updates)
+        .update(cleanUpdates)
         .eq('id', id);
 
       if (error) throw error;
@@ -84,7 +88,7 @@ export class CategoryService {
       await this.loadCategories();
       return true;
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error actualizando categoría';
+      const msg = this.getSupabaseErrorMessage(err, 'Error actualizando categoría');
       this.toast.error(msg);
       return false;
     }
@@ -104,9 +108,22 @@ export class CategoryService {
       await this.loadCategories();
       return true;
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error eliminando categoría';
+      const msg = this.getSupabaseErrorMessage(err, 'Error eliminando categoría');
       this.toast.error(msg);
       return false;
     }
+  }
+
+  private getSupabaseErrorMessage(error: unknown, fallback: string): string {
+    if (error instanceof Error) return error.message;
+    if (error && typeof error === 'object') {
+      const candidate = error as { message?: unknown; details?: unknown };
+      if (typeof candidate.message === 'string' && candidate.message.trim()) {
+        return candidate.details && typeof candidate.details === 'string'
+          ? `${candidate.message} ${candidate.details}`
+          : candidate.message;
+      }
+    }
+    return fallback;
   }
 }

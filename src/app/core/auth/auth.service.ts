@@ -32,6 +32,7 @@ export class AuthService {
   readonly employeeSessionToken = signal<string | null>(null);
   readonly isPlatformAdministrator = signal(false);
   readonly salonAccessEnabled = signal(false);
+  readonly cashRegisterOpen = signal(false);
   readonly isAuthReady = signal(false);
   readonly ready: Promise<void>;
 
@@ -204,6 +205,7 @@ export class AuthService {
     this.salonAccessEnabled.set(enabled);
     this.employeeSessionToken.set(enabled ? data.session_token ?? null : null);
     if (!enabled) {
+      this.cashRegisterOpen.set(false);
       this.employee.set(null);
       return false;
     }
@@ -220,6 +222,7 @@ export class AuthService {
       is_active: true,
       created_at: new Date().toISOString(),
     });
+    await this.updateCashRegisterStatus(this.employeeSessionToken());
     return true;
   }
 
@@ -247,7 +250,9 @@ export class AuthService {
           is_active: true,
           created_at: new Date().toISOString(),
         });
+        await this.updateCashRegisterStatus(this.employeeSessionToken());
       } else {
+        this.cashRegisterOpen.set(false);
         this.employee.set(null);
       }
 
@@ -316,6 +321,21 @@ export class AuthService {
     this.employee.set(null);
     this.employeeSessionToken.set(null);
     this.salonAccessEnabled.set(false);
+    this.cashRegisterOpen.set(false);
+  }
+
+  private async updateCashRegisterStatus(sessionToken: string | null): Promise<void> {
+    if (!sessionToken) {
+      this.cashRegisterOpen.set(false);
+      return;
+    }
+
+    const { data, error } = await this.supabase.rpc('is_business_cash_open', {
+      p_slug: this.business.branding().slug,
+      p_session_token: sessionToken,
+    });
+    if (error) throw error;
+    this.cashRegisterOpen.set(data === true);
   }
 
   async hasAdminAccessToCurrentBusiness(): Promise<boolean> {

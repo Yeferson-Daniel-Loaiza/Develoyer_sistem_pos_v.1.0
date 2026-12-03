@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { LoginComponent } from './core/auth/login.component';
-import { authGuard, adminGuard, employeeGuard } from './core/guards/auth.guard';
+import { authGuard, adminGuard, employeeGuard, kitchenGuard } from './core/guards/auth.guard';
 import { businessContextGuard, platformAdminGuard } from './core/guards/business.guard';
 
 export const routes: Routes = [
@@ -39,6 +39,18 @@ export const routes: Routes = [
         component: LoginComponent,
       },
       {
+        path: 'kitchen-login',
+        component: LoginComponent,
+      },
+      {
+        path: 'kitchen',
+        loadComponent: () =>
+          import('./admin/kitchen/kitchen-orders.component').then(
+            (module) => module.KitchenOrdersComponent
+          ),
+        canActivate: [kitchenGuard],
+      },
+      {
         path: 'admin',
         loadComponent: () =>
           import('./admin/admin-layout.component').then((module) => module.AdminLayoutComponent),
@@ -71,6 +83,13 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./admin/products/admin-products.component').then(
                 (module) => module.AdminProductsComponent
+              ),
+          },
+          {
+            path: 'tables',
+            loadComponent: () =>
+              import('./admin/tables/admin-tables.component').then(
+                (module) => module.AdminTablesComponent
               ),
           },
           { path: 'employees', redirectTo: 'dashboard', pathMatch: 'full' },

@@ -1,8 +1,9 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, signal, computed } from '@angular/core';
+import { Component, EventEmitter, inject, Input, OnChanges, Output, SimpleChanges, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Product, ProductSize, Topping } from '../../core/models/pos.types';
 import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
+import { BusinessService } from '../../core/services/business.service';
 
 @Component({
   selector: 'app-customization-modal',
@@ -55,7 +56,9 @@ import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
             <!-- Size Selector -->
             <div>
               <div class="flex justify-between items-center mb-1.5">
-                <label class="text-xs font-bold text-on-surface uppercase tracking-wider">Tamaño de Porción</label>
+                <label class="text-xs font-bold text-on-surface uppercase tracking-wider">
+                  {{ business.categoryLabel() === 'restaurante' ? 'Porción' : 'Tamaño de Porción' }}
+                </label>
                 <span class="text-[11px] text-outline">Obligatorio</span>
               </div>
               <select
@@ -73,7 +76,9 @@ import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
             @if (availableFlavors().length > 0) {
             <div>
               <div class="flex justify-between items-center mb-1.5">
-                <label class="text-xs font-bold text-on-surface uppercase tracking-wider">Sabor de Base</label>
+                <label class="text-xs font-bold text-on-surface uppercase tracking-wider">
+                  {{ business.flavorLabel() }}
+                </label>
                 <span class="text-[11px] text-primary font-bold">1 Selección</span>
               </div>
               <div class="grid grid-cols-2 gap-2">
@@ -100,7 +105,7 @@ import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
             }
 
             <!-- Product-specific toppings and over-limit surcharge -->
-            @if (product.has_toppings) {
+            @if (allowToppings && product.has_toppings) {
             <div>
               <div class="flex justify-between items-center mb-1.5">
                 <label class="text-xs font-bold text-on-surface uppercase tracking-wider">Agrega toppings</label>
@@ -253,9 +258,11 @@ import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
   `,
 })
 export class CustomizationModalComponent implements OnChanges {
+  private readonly business = inject(BusinessService);
   @Input() isOpen = false;
   @Input() product: Product | null = null;
   @Input() allToppings: Topping[] = [];
+  @Input() allowToppings = true;
   @Output() confirm = new EventEmitter<{
     product: Product;
     size: string;
@@ -291,6 +298,7 @@ export class CustomizationModalComponent implements OnChanges {
     if (changes['product'] || changes['isOpen']) {
       this.selectedFlavor.set(this.availableFlavors()[0] || '');
       this.selectedSize.set(this.availableSizes()[0]?.name || 'Estándar');
+      if (!this.allowToppings) this.selectedToppings.set([]);
     }
   }
 

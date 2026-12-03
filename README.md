@@ -22,6 +22,7 @@ Plataforma SaaS multiempresa para ofrecer un sistema de Punto de Venta (POS) y g
 ### 💼 Flujo de Administrador (Desktop First)
 - **Dashboard Ejecutivo en Tiempo Real**: Métricas clave del día (Ventas totales, pedidos activos, ticket promedio, mesas ocupadas).
 - **Monitor de Comandas / Cocina**: Grilla visual no-kanban con auto-fill ordenado por prioridad de estados (`pending`, `preparing`, `ready`, `delivered`, `completed`).
+- **Área independiente de Cocina**: Acceso mediante PIN compartido configurado por el administrador, con vista de comandas sin precios ni datos de pago; Cocina actualiza los estados de preparación y recibe alertas sonoras al llegar nuevas comandas. El acceso requiere caja abierta y se revoca al cerrar la caja.
 - **Actualización automática de Pedidos Activos** cada 20 segundos mientras la pestaña está visible.
 - **Módulo de Cobros y Liquidación**:
   - Panel deslizante lateral (*slide-over* de 430px) accesible desde la lista de comandas listas o completadas.
@@ -31,10 +32,12 @@ Plataforma SaaS multiempresa para ofrecer un sistema de Punto de Venta (POS) y g
   - Liberación automática de la mesa vinculada al liquidar la comanda.
 - **Gestión de Caja y Arqueo Ciego**:
   - Apertura de jornada con base inicial en efectivo.
+  - Los pedidos del salón solo se pueden crear mientras haya una caja abierta; el servidor valida esta condición.
   - Registro de movimientos de caja (ingresos, egresos menores, compras de insumos).
   - Arqueo ciego de cierre: el administrador ingresa el dinero físico contado y el sistema calcula la diferencia/descuadre respecto a lo esperado por sistema.
   - Alerta y bloqueo de cierre si existen pedidos completados con pago pendiente.
   - Cierre de jornada y conciliación de caja.
+  - Al cerrar la caja se revoca automáticamente el acceso y las sesiones activas del salón.
 - **Gestión de personal**:
   - Consulta y registro informativo del personal.
   - Control del acceso al salón durante la jornada desde el panel administrativo de cada comercio.
@@ -106,6 +109,7 @@ Las tablas heredadas `inventory` e `inventory_movements` pueden seguir existiend
 - `public.update_platform_business(...)` y `public.delete_platform_business(...)`: modificación y eliminación permanente de un comercio, solo para Super Administradores. La eliminación requiere confirmar el slug y borra sus datos operativos; las cuentas de Supabase Auth no se eliminan.
 - `public.get_business_employee_tables(...)`, `public.create_business_employee_order(...)`, `public.get_business_employee_orders(...)` y `public.mark_business_employee_order_delivered(...)`: Operaciones del salón limitadas por slug, sesión, negocio activo y relaciones entre registros.
 - Las RPC heredadas de empleado sin contexto de negocio no se exponen al cliente.
+- `public.business_kitchen_sign_in(...)`, `public.get_business_kitchen_orders(...)` y `public.update_business_kitchen_order_status(...)`: sesión temporal de cocina mediante PIN, consulta de comandas sin datos financieros y actualización limitada de estados.
 
 ---
 
@@ -146,6 +150,8 @@ Las tablas heredadas `inventory` e `inventory_movements` pueden seguir existiend
    24. `20261115000004_platform_business_management.sql`
    25. `20261115000005_fix_tenant_trigger_record_field.sql`
    26. `20261115000006_fix_tenant_trigger_column_guards.sql`
+   27. `20261128000001_require_open_cash_for_orders.sql`
+   28. `20261128000002_kitchen_area.sql`
 
    En una base existente, aplica solo las migraciones pendientes y en el mismo orden. No ejecutes una migración dos veces manualmente. El antiguo script de edición de perfiles se archivó en [`supabase/manual/legacy_profile_admin_update.sql`](./supabase/manual/legacy_profile_admin_update.sql); no debe usarse para otorgar acceso de plataforma.
 4. No se crea un comercio ni se asigna un Super Administrador automáticamente. Las cuentas autorizadas deben agregarse explícitamente a `public.platform_admins`. La migración de aislamiento deja los registros preexistentes con `business_id = NULL`, fuera del acceso de los nuevos comercios. La migración 15003 se conserva como marcador vacío para mantener el orden y no modifica comercios ni datos. Verifica quiénes son Super Administradores:
@@ -159,6 +165,7 @@ Las tablas heredadas `inventory` e `inventory_movements` pueden seguir existiend
 6. El administrador abre **Modo Salón** desde el panel del negocio. Mientras esté habilitado, cualquiera con la URL de ese comercio puede usar el acceso compartido sin cédula ni PIN. Al cerrarlo, el servidor revoca las sesiones.
    > Los pedidos creados desde el acceso compartido se atribuyen al empleado **Salón**. Cierra el acceso al terminar la jornada; cualquier persona con la URL puede operar mientras permanezca abierto.
 7. En **Administración → Productos**, puedes cargar imágenes JPG, PNG o WebP de hasta 5 MB desde tu dispositivo, habilitar varios tamaños por producto y configurar el precio final de cada porción; el empleado elige el tamaño en una lista desplegable. También puedes agregar toppings con **Agregar topping**, elegir cuáles permite cada producto, cuántos incluye y el recargo por exceder el límite, además de definir los sabores. El borrador de pedido se conserva localmente en cada dispositivo tras recargar la página.
+8. En **Administración → Configuración**, define el PIN compartido para Cocina. El personal puede abrir **Área de cocina** desde el inicio de sesión del comercio o desde el acceso directo del panel; la sesión dura hasta 12 horas, pero se invalida inmediatamente al cerrar la caja o cambiar el PIN.
 
 ### Paso 2: Autorizar al Super Administrador
 1. Crea y confirma la cuenta de confianza en **Authentication → Users**. La autorización global se concede desde SQL, no desde `profiles.role` ni desde el navegador.

@@ -6,6 +6,7 @@ export type PaymentMethod = 'cash' | 'nequi' | 'daviplata' | 'transfer' | 'other
 export type TableStatus = 'available' | 'occupied';
 export type CashRegisterStatus = 'open' | 'closed';
 export type CashMovementType = 'income' | 'expense' | 'adjustment';
+export type OrderType = 'dine_in' | 'takeaway';
 
 export interface Profile {
   id: string;
@@ -112,6 +113,9 @@ export interface Order {
   order_number: number;
   table_id?: string | null;
   employee_id?: string | null;
+  order_type: OrderType;
+  customer_name?: string | null;
+  customer_phone?: string | null;
   status: OrderStatus;
   payment_status: PaymentStatus;
   subtotal: number;

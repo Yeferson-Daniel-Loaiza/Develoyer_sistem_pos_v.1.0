@@ -50,8 +50,23 @@ import { BusinessService } from '../../core/services/business.service';
             </span>
             <h3 class="text-base font-bold text-primary-container">¿Para qué mesa es el pedido?</h3>
           </div>
-          <span class="text-xs font-semibold text-outline">8 Mesas físicas</span>
+          <span class="text-xs font-semibold text-outline">{{ tableService.tables().length }} Mesas físicas</span>
         </div>
+
+        <button
+          type="button"
+          (click)="selectTakeaway()"
+          class="flex w-full items-center justify-between rounded-xl border border-secondary-container/50 bg-white p-3.5 text-left shadow-xs transition hover:border-secondary-container hover:bg-surface-container-low active:scale-[0.99]"
+        >
+          <span class="flex items-center gap-3">
+            <span class="material-symbols-outlined rounded-lg bg-secondary-fixed p-2 text-primary">takeout_dining</span>
+            <span>
+              <span class="block text-sm font-bold text-primary">Pedido para llevar</span>
+              <span class="mt-0.5 block text-[11px] text-on-surface-variant">El cliente no ocupará una mesa</span>
+            </span>
+          </span>
+          <span class="material-symbols-outlined text-outline">arrow_forward</span>
+        </button>
 
         <!-- Leyenda de Estados en vivo -->
         <div class="flex items-center gap-4 py-1.5 px-3 bg-surface-container-low rounded-xl text-xs">
@@ -166,6 +181,11 @@ export class EmployeeTablesComponent implements OnInit {
   selectTable(table: DiningTable): void {
     this.cartService.setTable(table);
     // Transición directa al menú para agilidad del mozo
+    this.goToMenu();
+  }
+
+  selectTakeaway(): void {
+    this.cartService.setTable(null);
     this.goToMenu();
   }
 

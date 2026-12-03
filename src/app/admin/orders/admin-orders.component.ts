@@ -70,9 +70,15 @@ import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
                       Pedido #{{ padNumber(order.order_number) }}
                     </span>
                     <span class="shrink-0 px-2 py-1 rounded-md bg-primary-container text-white text-[10px] font-bold">
-                      MESA {{ order.table?.table_number || '0' }}
+                      {{ order.table?.table_number ? 'MESA ' + order.table.table_number : 'PARA LLEVAR' }}
                     </span>
                   </div>
+                  @if (order.customer_name) {
+                    <p class="mt-1 text-xs font-semibold text-on-surface-variant">
+                      Cliente: {{ order.customer_name }}
+                      @if (order.customer_phone) { · {{ order.customer_phone }} }
+                    </p>
+                  }
                   <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-outline text-xs">
                     <span class="flex items-center gap-1">
                       <span class="material-symbols-outlined text-xs">schedule</span>
@@ -239,10 +245,16 @@ import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
                   Comanda #{{ padNumber(order.order_number) }}
                 </h2>
                 <p class="text-xs text-secondary-fixed mt-1">
-                  {{ order.table?.table_number ? 'Mesa ' + order.table.table_number : 'Mostrador' }}
+                  {{ order.table?.table_number ? 'Mesa ' + order.table.table_number : 'Para llevar' }}
                   · {{ order.employee?.full_name || 'Salón' }}
                   · {{ formatDateTime(order.created_at) }}
                 </p>
+                @if (order.customer_name) {
+                  <p class="mt-2 text-sm font-semibold text-white">
+                    Cliente: {{ order.customer_name }}
+                    @if (order.customer_phone) { · {{ order.customer_phone }} }
+                  </p>
+                }
               </div>
               <button
                 type="button"
@@ -265,8 +277,8 @@ import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
                   <span class="text-xs font-bold text-primary">{{ order.payment_status === 'paid' ? 'Pagado' : 'Pendiente' }}</span>
                 </div>
                 <div class="rounded-xl bg-surface-container-low p-3">
-                  <span class="block text-[10px] font-bold uppercase text-outline">Mesa</span>
-                  <span class="text-xs font-bold text-primary">{{ order.table?.table_number || 'Mostrador' }}</span>
+                  <span class="block text-[10px] font-bold uppercase text-outline">Entrega</span>
+                  <span class="text-xs font-bold text-primary">{{ order.table?.table_number ? 'Mesa ' + order.table.table_number : 'Para llevar' }}</span>
                 </div>
                 <div class="rounded-xl bg-surface-container-low p-3">
                   <span class="block text-[10px] font-bold uppercase text-outline">Empleado</span>
@@ -409,7 +421,7 @@ import { CurrencyCopPipe } from '../../shared/pipes/currency-cop.pipe';
                   ¿Cancelar Pedido #{{ padNumber(order.order_number) }}?
                 </h3>
                 <p class="text-xs text-outline">
-                  {{ order.table?.table_number ? 'Mesa ' + order.table.table_number : 'Mostrador' }}
+                  {{ order.table?.table_number ? 'Mesa ' + order.table.table_number : 'Para llevar' }}
                   · Total {{ order.total | currencyCop }}
                 </p>
               </div>

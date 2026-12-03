@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
@@ -6,6 +6,7 @@ import { OrderService } from '../core/services/order.service';
 import { CashService } from '../core/services/cash.service';
 import { RealtimeService } from '../core/services/realtime.service';
 import { BusinessService } from '../core/services/business.service';
+import { NotificationSoundService } from '../core/services/notification-sound.service';
 
 @Component({
   selector: 'app-admin-layout',
@@ -38,15 +39,17 @@ import { BusinessService } from '../core/services/business.service';
             </div>
 
             <!-- Quick Action: Ir a Modo Empleado / Salón -->
-            <button
-              type="button"
-              (click)="openEmployeeMode()"
-              class="w-full py-2.5 px-3 rounded-xl bg-secondary-container text-on-secondary-fixed font-bold text-xs flex items-center justify-center gap-2 shadow-sm hover:brightness-105 active:scale-[0.99] transition-all"
-            >
-              <span class="material-symbols-outlined text-lg">{{ auth.salonAccessEnabled() ? 'storefront' : 'add_circle' }}</span>
-              <span>{{ auth.salonAccessEnabled() ? 'Entrar al salón (Acceso abierto)' : 'Habilitar y abrir modo salón' }}</span>
-            </button>
-            @if (auth.salonAccessEnabled()) {
+            @if (business.hasModule('tables')) {
+              <button
+                type="button"
+                (click)="openEmployeeMode()"
+                class="w-full py-2.5 px-3 rounded-xl bg-secondary-container text-on-secondary-fixed font-bold text-xs flex items-center justify-center gap-2 shadow-sm hover:brightness-105 active:scale-[0.99] transition-all"
+              >
+                <span class="material-symbols-outlined text-lg">{{ auth.salonAccessEnabled() ? 'storefront' : 'add_circle' }}</span>
+                <span>{{ auth.salonAccessEnabled() ? 'Entrar al salón (Acceso abierto)' : 'Habilitar y abrir modo salón' }}</span>
+              </button>
+            }
+            @if (business.hasModule('tables') && auth.salonAccessEnabled()) {
               <button
                 type="button"
                 (click)="closeSalonAccess()"
@@ -89,6 +92,17 @@ import { BusinessService } from '../core/services/business.service';
                 }
               </a>
 
+              <!-- Área de cocina -->
+              @if (business.hasModule('kitchen')) {
+                <a
+                  [routerLink]="business.kitchenLoginPath()"
+                  class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-primary-container hover:bg-primary/40 hover:text-white transition-colors text-xs"
+                >
+                  <span class="material-symbols-outlined text-lg">soup_kitchen</span>
+                  <span>Área de cocina</span>
+                </a>
+              }
+
               <!-- 3. Pendientes de cobro -->
               <a
                 [routerLink]="business.adminPath('payments')"
@@ -115,6 +129,17 @@ import { BusinessService } from '../core/services/business.service';
                 <span class="material-symbols-outlined text-lg">icecream</span>
                 <span>Productos &amp; Menú</span>
               </a>
+
+              @if (business.hasModule('tables')) {
+                <a
+                  [routerLink]="business.adminPath('tables')"
+                  routerLinkActive="bg-secondary-container/20 text-secondary-fixed font-bold border-l-4 border-secondary-container"
+                  class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-primary-container hover:bg-primary/40 hover:text-white transition-colors text-xs"
+                >
+                  <span class="material-symbols-outlined text-lg">table_restaurant</span>
+                  <span>Administrar mesas</span>
+                </a>
+              }
 
               <!-- Caja & Cierre de Jornada -->
               <a
@@ -231,13 +256,15 @@ import { BusinessService } from '../core/services/business.service';
     </div>
   `,
 })
-export class AdminLayoutComponent implements OnInit {
+export class AdminLayoutComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   readonly orderService = inject(OrderService);
   readonly cashService = inject(CashService);
   readonly business = inject(BusinessService);
   private readonly realtime = inject(RealtimeService);
+  private readonly notificationSound = inject(NotificationSoundService);
   private readonly router = inject(Router);
+  private cleanupRealtime: (() => void) | null = null;
 
   readonly todayFormatted = new Intl.DateTimeFormat('es-CO', {
     weekday: 'long',
@@ -247,8 +274,11 @@ export class AdminLayoutComponent implements OnInit {
   }).format(new Date());
 
   ngOnInit(): void {
-    this.realtime.subscribe((change) => {
+    this.cleanupRealtime = this.realtime.subscribe((change) => {
       if (change.table === 'orders' || change.table === 'payments') {
+        if (change.table === 'orders' && change.eventType === 'INSERT') {
+          this.notificationSound.playNewOrder();
+        }
         void this.orderService.loadActiveOrders();
         void this.orderService.loadPendingPaymentOrders();
       }
@@ -262,6 +292,10 @@ export class AdminLayoutComponent implements OnInit {
       this.orderService.loadPendingPaymentOrders(),
       this.cashService.loadCurrentRegister(),
     ]);
+  }
+
+  ngOnDestroy(): void {
+    this.cleanupRealtime?.();
   }
 
   openEmployeeMode(): void {

@@ -5,6 +5,8 @@ import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { ToastService } from '../services/toast.service';
 import { BusinessService } from '../services/business.service';
+import { KitchenService } from '../services/kitchen.service';
+import { NotificationSoundService } from '../services/notification-sound.service';
 
 @Component({
   selector: 'app-login',
@@ -47,7 +49,7 @@ import { BusinessService } from '../services/business.service';
 
         <!-- Mode Switcher Tabs -->
         <div class="flex border-b border-surface-container-high bg-surface-container-low">
-          @if (!isPlatformLogin) {
+          @if (!isPlatformLogin && !isKitchenLogin) {
             <button
               type="button"
               (click)="activeTab.set('employee')"
@@ -58,6 +60,17 @@ import { BusinessService } from '../services/business.service';
             >
               <span class="material-symbols-outlined text-lg">badge</span>
               <span>Empleado</span>
+            </button>
+            <button
+              type="button"
+              (click)="activeTab.set('kitchen')"
+              class="flex-1 py-3.5 text-center font-bold text-sm transition-all border-b-2 flex items-center justify-center gap-2"
+              [ngClass]="activeTab() === 'kitchen'
+                ? 'border-primary-container text-primary-container bg-surface-container-lowest'
+                : 'border-transparent text-on-surface-variant hover:text-primary'"
+            >
+              <span class="material-symbols-outlined text-lg">soup_kitchen</span>
+              <span>Cocina</span>
             </button>
           }
           <button
@@ -75,6 +88,37 @@ import { BusinessService } from '../services/business.service';
 
         <!-- Content Body -->
         <div class="p-6">
+          @if (activeTab() === 'kitchen') {
+            <form (ngSubmit)="handleKitchenLogin()" class="space-y-4">
+              <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+                Ingresa el PIN compartido configurado por el administrador para abrir el área de cocina.
+              </div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-on-surface">
+                PIN de cocina
+                <input
+                  type="password"
+                  [(ngModel)]="kitchenPin"
+                  name="kitchenPin"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  pattern="[0-9]{6,8}"
+                  minlength="6"
+                  maxlength="8"
+                  required
+                  placeholder="PIN de 6 a 8 dígitos"
+                  class="mt-1 w-full rounded-xl border border-outline-variant bg-surface-container-low px-3 py-3 text-center text-lg tracking-[0.4em] outline-none focus:border-primary-container"
+                />
+              </label>
+              <button
+                type="submit"
+                [disabled]="isSubmitting()"
+                class="w-full rounded-xl bg-primary-container px-4 py-3 text-sm font-bold text-white shadow-md transition hover:bg-primary disabled:opacity-50"
+              >
+                {{ isSubmitting() ? 'Verificando PIN...' : 'INGRESAR A COCINA' }}
+              </button>
+            </form>
+          }
+
           <!-- 1. TAB EMPLEADO (Acceso autorizado por administrador) -->
           @if (activeTab() === 'employee' && !isPlatformLogin) {
             <div class="space-y-4">
@@ -165,8 +209,13 @@ export class LoginComponent {
   private readonly router = inject(Router);
   readonly business = inject(BusinessService);
   readonly isPlatformLogin = this.router.url.startsWith('/platform/login');
+  readonly isKitchenLogin = this.router.url.includes('/kitchen-login');
+  private readonly kitchen = inject(KitchenService);
+  private readonly notificationSound = inject(NotificationSoundService);
 
-  readonly activeTab = signal<'employee' | 'admin'>(this.isPlatformLogin ? 'admin' : 'employee');
+  readonly activeTab = signal<'employee' | 'admin' | 'kitchen'>(
+    this.isKitchenLogin ? 'kitchen' : this.isPlatformLogin ? 'admin' : 'employee'
+  );
   readonly isSubmitting = signal(false);
 
   constructor() {
@@ -177,6 +226,7 @@ export class LoginComponent {
 
   adminEmail = '';
   adminPassword = '';
+  kitchenPin = '';
 
   async handleEmployeeAccess(): Promise<void> {
     this.isSubmitting.set(true);
@@ -196,6 +246,18 @@ export class LoginComponent {
     this.isSubmitting.set(true);
     try {
       await this.auth.signInAdmin(this.adminEmail, this.adminPassword);
+    } finally {
+      this.isSubmitting.set(false);
+    }
+  }
+
+  async handleKitchenLogin(): Promise<void> {
+    this.notificationSound.unlock();
+    this.isSubmitting.set(true);
+    try {
+      if (await this.kitchen.signIn(this.kitchenPin.trim())) {
+        await this.router.navigate([this.business.kitchenPath()]);
+      }
     } finally {
       this.isSubmitting.set(false);
     }
